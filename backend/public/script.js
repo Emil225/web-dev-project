@@ -2,7 +2,8 @@ const CART_LIMIT = 99;
 
 const cartCounter = document.getElementById("cart-count");
 const cartStatus = document.getElementById("cart-status");
-const forms = document.querySelectorAll("form");
+// The shop search form has its own handler below, so it is left out here
+const forms = document.querySelectorAll("form:not(#shopSearchForm)");
 
 const priceFormatter = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 
@@ -218,7 +219,48 @@ const createProductCard = (product) => {
     return column;
 };
 
-// READ: shows the products from the database on the shop page (GET /api/products)
+// Search bar on the shop page (/products). It is public: no login needed.
+const shopSearchForm = document.getElementById("shopSearchForm");
+const shopSearchInput = document.getElementById("shopSearch");
+const shopCategorySelect = document.getElementById("shopCategory");
+const shopSearchClear = document.getElementById("shopSearchClear");
+const shopResultCount = document.getElementById("shopResultCount");
+const SEARCH_DELAY_MS = 300;
+
+let searchTimer = null;
+let latestGridRequest = 0;
+
+// Turns the search box and category into "search=gel&category=Nutrition" (empty when nothing is chosen)
+const getShopQuery = () => {
+    const params = new URLSearchParams();
+    const search = shopSearchInput?.value.trim();
+    const category = shopCategorySelect?.value;
+
+    if (search) {
+        params.set("search", search);
+    }
+
+    if (category) {
+        params.set("category", category);
+    }
+
+    return params.toString();
+};
+
+const describeResults = (count) => {
+    const search = shopSearchInput.value.trim();
+    const category = shopCategorySelect.value;
+    const productWord = count === 1 ? "product" : "products";
+
+    if (!search && !category) {
+        return `Showing all ${count} ${productWord}`;
+    }
+
+    const filters = [search && `"${search}"`, category && `in ${category}`].filter(Boolean).join(" ");
+    return `${count} ${productWord} found for ${filters}`;
+};
+
+// READ: shows the products from the database on the shop page (GET /api/products, with the search filters if any)
 const loadProductGrid = async () => {
     const grid = document.getElementById("productGrid");
     const status = document.getElementById("productGridStatus");
@@ -227,26 +269,109 @@ const loadProductGrid = async () => {
         return;
     }
 
+    const query = getShopQuery();
+    const requestNumber = ++latestGridRequest;
+
     try {
-        const response = await fetch("/api/products");
+        const response = await fetch(`/api/products${query ? `?${query}` : ""}`);
         const data = await response.json();
 
         if (!response.ok || !data.success) {
             throw new Error(data.error || `Status ${response.status}`);
         }
 
+        // If the user kept typing, a newer search is on its way, so ignore this older answer
+        if (requestNumber !== latestGridRequest) {
+            return;
+        }
+
         grid.replaceChildren(...data.products.map(createProductCard));
+
         if (status) {
-            status.textContent = data.products.length === 0 ? "No products in the shop yet." : "";
+            const emptyMessage = query ? "No products match your search. Try another word or category." : "No products in the shop yet.";
+            status.textContent = data.products.length === 0 ? emptyMessage : "";
             status.classList.toggle("d-none", data.products.length > 0);
+            status.classList.remove("text-danger");
+        }
+
+        if (shopResultCount) {
+            shopResultCount.textContent = describeResults(data.products.length);
         }
     } catch (error) {
         console.error("Unable to load products:", error);
         if (status) {
             status.textContent = `Could not load products: ${error.message}`;
+            status.classList.remove("d-none");
             status.classList.add("text-danger");
         }
     }
+};
+
+// Runs the search, shows the clear button when a filter is set,
+// and puts the search in the address bar (e.g. /products?search=gel) so it can be shared or bookmarked
+const runShopSearch = () => {
+    const query = getShopQuery();
+
+    shopSearchClear.classList.toggle("d-none", query === "");
+    history.replaceState(null, "", `/products${query ? `?${query}` : ""}`);
+    loadProductGrid();
+};
+
+// Fills the category list from the database (GET /api/products/categories)
+const loadShopCategories = async () => {
+    try {
+        const response = await fetch("/api/products/categories");
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+            shopCategorySelect.append(...data.categories.map((category) => new Option(category, category)));
+        }
+    } catch {
+        // The search box still works without the category list
+    }
+};
+
+const initProductGrid = async () => {
+    if (!shopSearchForm) {
+        loadProductGrid(); // home page: no search bar
+        return;
+    }
+
+    await loadShopCategories();
+
+    // Start with the search from the address bar, e.g. /products?search=gel&category=Nutrition
+    const params = new URLSearchParams(window.location.search);
+    shopSearchInput.value = params.get("search") || "";
+    shopCategorySelect.value = params.get("category") || "";
+    shopSearchClear.classList.toggle("d-none", getShopQuery() === "");
+
+    // The "Search" link in the menu opens /products#search
+    if (window.location.hash === "#search") {
+        shopSearchInput.focus();
+    }
+
+    loadProductGrid();
+
+    shopSearchForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearTimeout(searchTimer);
+        runShopSearch();
+    });
+
+    // Search while typing, after a short pause so not every key press sends a request
+    shopSearchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(runShopSearch, SEARCH_DELAY_MS);
+    });
+
+    shopCategorySelect.addEventListener("change", runShopSearch);
+
+    shopSearchClear.addEventListener("click", () => {
+        shopSearchInput.value = "";
+        shopCategorySelect.value = "";
+        runShopSearch();
+        shopSearchInput.focus();
+    });
 };
 
 // One listener for the whole page, so it also works for cards created after the page loaded
@@ -263,4 +388,4 @@ forms.forEach((form) => {
 });
 
 window.addEventListener("DOMContentLoaded", fetchIronmanWeather);
-window.addEventListener("DOMContentLoaded", loadProductGrid);
+window.addEventListener("DOMContentLoaded", initProductGrid);

@@ -167,6 +167,13 @@
         const actions = document.createElement("div");
         actions.className = "navbar-actions d-flex align-items-center gap-3";
 
+        const searchLink = document.createElement("a");
+        searchLink.className = "nav-link mobile-nav-action";
+        searchLink.href = "/products#search";
+        searchLink.setAttribute("aria-label", "Search products");
+        searchLink.innerHTML = '<i class="bi bi-search me-2" aria-hidden="true"></i><span>Search</span>';
+        actions.append(searchLink);
+
         const cartLink = document.createElement("a");
         cartLink.className = "nav-link mobile-nav-action position-relative";
         cartLink.href = "/cart";

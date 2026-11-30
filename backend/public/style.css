@@ -572,6 +572,34 @@ footer a:hover {
     white-space: nowrap;
 }
 
+/* Shop page search bar */
+.shop-search .form-control,
+.shop-search .form-select,
+.shop-search .input-group-text {
+    background-color: var(--surface-light);
+    border-color: var(--line);
+    color: #fff;
+}
+
+.shop-search .form-select,
+.shop-search .btn {
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
+}
+
+.shop-search .input-group-text {
+    color: var(--muted);
+}
+
+.shop-search .form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 0.2rem rgba(217, 255, 79, 0.12);
+}
+
+.shop-search .input-group:focus-within .input-group-text {
+    border-color: var(--accent);
+}
+
 /* Tablets and up (768px+, Bootstrap's "md" breakpoint): items sit side by side, so the dividers move to the right */
 @media (min-width: 768px) {
     .hero {

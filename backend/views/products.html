@@ -29,6 +29,29 @@
 				<h1 class="section-heading">All products</h1>
 				<p class="muted mb-5">Explore the essentials for every discipline and every stage of your race preparation.</p>
 
+				<!-- Demo: PUBLIC SEARCH - works without logging in. The search words and category are sent to
+				     GET /api/products?search=...&category=... and PostgreSQL does the filtering (productModel.getAll) -->
+				<form class="shop-search row g-2 mb-3" id="shopSearchForm" role="search" data-bs-theme="dark">
+					<div class="col-md-6 col-lg-5">
+						<label class="visually-hidden" for="shopSearch">Search products</label>
+						<div class="input-group">
+							<span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+							<input class="form-control" id="shopSearch" name="search" type="search" maxlength="100" placeholder="Search gear, e.g. helmet or gel" autocomplete="off">
+						</div>
+					</div>
+					<div class="col-sm-7 col-md-3">
+						<label class="visually-hidden" for="shopCategory">Category</label>
+						<select class="form-select" id="shopCategory" name="category">
+							<option value="">All categories</option>
+						</select>
+					</div>
+					<div class="col-sm-5 col-md-3 col-lg-2 d-flex gap-2">
+						<button class="btn btn-accent flex-grow-1" type="submit">Search</button>
+						<button class="btn btn-outline-light d-none" id="shopSearchClear" type="button" aria-label="Clear search"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+					</div>
+				</form>
+				<p class="muted small mb-4" id="shopResultCount" aria-live="polite"></p>
+
 				<!-- Demo: READ - these products are loaded from the database (GET /api/products) by script.js -->
 				<p class="muted" id="productGridStatus" role="status" aria-live="polite">Loading products from the database...</p>
 				<div class="row g-4" id="productGrid"></div>
