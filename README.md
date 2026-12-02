@@ -31,7 +31,7 @@ Copy `backend/.env.example` to `backend/.env`, set `DB_PASSWORD` to your Postgre
 npm run db:setup
 ```
 
-This creates the `iron_prep` database and its tables, and loads the 6 shop products plus a demo account.
+This creates the `iron_prep` database and its tables, and loads the 12 shop products plus a demo account.
 **It resets all tables**, so run it again any time you want a clean database (accounts and orders you created are deleted).
 
 ### 5. Start the server
