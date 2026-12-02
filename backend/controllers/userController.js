@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const userModel = require("../models/userModel");
+const { setAuthCookie, clearAuthCookie } = require("../utils/authToken");
 const {
     PASSWORD_MIN_LENGTH,
     PASSWORD_MAX_LENGTH,
@@ -13,7 +14,6 @@ const {
 const BCRYPT_ROUNDS = 10;
 const NAME_MAX_LENGTH = 100;
 const TARGET_RACE_MAX_LENGTH = 120;
-const REMEMBER_ME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const UNIQUE_VIOLATION = "23505"; // PostgreSQL error code for a duplicate value in a UNIQUE column
 const PASSWORD_RULE = `Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters long`;
 const CHECKLIST_DISTANCES = new Set(["sprint", "olympic", "70.3", "140.6"]);
@@ -102,32 +102,6 @@ const cleanChecklistState = (checklistState) => {
     return { value: cleanedState };
 };
 
-// Logs the user in by storing their id in the session.
-// regenerate() gives them a fresh session id, which stops session fixation attacks.
-const startSession = (req, userId, rememberMe) => new Promise((resolve, reject) => {
-    req.session.regenerate((error) => {
-        if (error) {
-            return reject(error);
-        }
-
-        req.session.userId = userId;
-
-        // "Remember me" keeps the login for 30 days, otherwise it ends when the browser closes
-        if (rememberMe) {
-            req.session.cookie.maxAge = REMEMBER_ME_MAX_AGE_MS;
-        }
-
-        req.session.save((saveError) => (saveError ? reject(saveError) : resolve()));
-    });
-});
-
-const endSession = (req, res) => new Promise((resolve) => {
-    req.session.destroy(() => {
-        res.clearCookie("ironprep.sid");
-        resolve();
-    });
-});
-
 // POST /api/users/register  { name, email, password, targetRace? }
 const register = async (req, res) => {
     const { name, email, password } = req.body || {};
@@ -157,7 +131,7 @@ const register = async (req, res) => {
             targetRace: targetRace.value ?? null,
         });
 
-        await startSession(req, user.id, false);
+        setAuthCookie(res, user.id);
 
         res.status(201).json({
             success: true,
@@ -187,7 +161,7 @@ const login = async (req, res) => {
         return sendError(res, 401, "Incorrect email or password");
     }
 
-    await startSession(req, user.id, rememberMe === true);
+    setAuthCookie(res, user.id, rememberMe === true);
 
     const { passwordHash, ...safeUser } = user;
 
@@ -199,7 +173,7 @@ const login = async (req, res) => {
 
 // POST /api/users/logout
 const logout = async (req, res) => {
-    await endSession(req, res);
+    clearAuthCookie(res);
 
     res.json({
         success: true,
@@ -209,11 +183,10 @@ const logout = async (req, res) => {
 
 // GET /api/users/me
 const getMe = async (req, res) => {
-    const user = await userModel.getById(req.session.userId);
+    const user = await userModel.getById(req.auth.userId);
 
-    // The account was deleted while this session was still open
     if (!user) {
-        await endSession(req, res);
+        clearAuthCookie(res);
         return sendError(res, 401, "Please log in first");
     }
 
@@ -275,7 +248,7 @@ const updateMe = async (req, res) => {
             return sendError(res, 400, PASSWORD_RULE);
         }
 
-        const currentHash = await userModel.getPasswordHash(req.session.userId);
+        const currentHash = await userModel.getPasswordHash(req.auth.userId);
         const isCurrentPasswordCorrect = typeof currentPassword === "string"
             && currentHash !== null
             && await bcrypt.compare(currentPassword, currentHash);
@@ -292,10 +265,10 @@ const updateMe = async (req, res) => {
     }
 
     try {
-        const user = await userModel.update(req.session.userId, changes);
+        const user = await userModel.update(req.auth.userId, changes);
 
         if (!user) {
-            await endSession(req, res);
+            clearAuthCookie(res);
             return sendError(res, 401, "Please log in first");
         }
 
@@ -313,8 +286,8 @@ const updateMe = async (req, res) => {
 
 // DELETE /api/users/me  (also deletes the user's wishlist and orders)
 const deleteMe = async (req, res) => {
-    await userModel.remove(req.session.userId);
-    await endSession(req, res);
+    await userModel.remove(req.auth.userId);
+    clearAuthCookie(res);
 
     res.json({
         success: true,

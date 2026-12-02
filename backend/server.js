@@ -1,10 +1,10 @@
 const path = require("path");
 
-// Load DB_PASSWORD, SESSION_SECRET etc. from backend/.env before anything reads them
+// Load DB_PASSWORD, JWT_SECRET etc. from backend/.env before anything reads them
 require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
 
 const express = require("express");
-const session = require("express-session");
+const cookieParser = require("cookie-parser");
 const { pool, DB_CONFIG, getDatabaseHint } = require("./config/db");
 const productRoutes = require("./routes/productRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -13,27 +13,13 @@ const catalogRoutes = require("./routes/catalogRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SESSION_SECRET = process.env.SESSION_SECRET;
 
-if (!SESSION_SECRET) {
-    console.warn("SESSION_SECRET is not set in backend/.env, so a development-only secret is used.");
+if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET must be set in backend/.env");
 }
 
 app.use(express.json());
-
-// Remembers who is logged in, using a cookie that holds only a random session id.
-// Sessions are kept in memory, so everyone is logged out when the server restarts.
-app.use(session({
-    name: "ironprep.sid",
-    secret: SESSION_SECRET || "iron-prep-development-secret",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-    },
-}));
+app.use(cookieParser());
 
 app.use(express.static(path.join(__dirname, "public")));
 

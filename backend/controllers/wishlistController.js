@@ -5,7 +5,7 @@ const FOREIGN_KEY_VIOLATION = "23503"; // PostgreSQL error code: the referenced 
 
 // GET /api/users/me/wishlist
 const getMine = async (req, res) => {
-    const items = await wishlistModel.getByUser(req.session.userId);
+    const items = await wishlistModel.getByUser(req.auth.userId);
 
     res.json({
         success: true,
@@ -23,7 +23,7 @@ const add = async (req, res) => {
     }
 
     try {
-        const wasAdded = await wishlistModel.add(req.session.userId, productId);
+        const wasAdded = await wishlistModel.add(req.auth.userId, productId);
 
         res.status(wasAdded ? 201 : 200).json({
             success: true,
@@ -45,7 +45,7 @@ const remove = async (req, res) => {
         return sendError(res, 400, "A valid product ID is required");
     }
 
-    const wasRemoved = await wishlistModel.remove(req.session.userId, productId);
+    const wasRemoved = await wishlistModel.remove(req.auth.userId, productId);
 
     if (!wasRemoved) {
         return sendError(res, 404, "This product is not in My Gear");

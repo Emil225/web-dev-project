@@ -6,7 +6,7 @@ const MAX_QUANTITY = 99;
 
 // GET /api/orders  (the logged-in user's saved orders)
 const getMine = async (req, res) => {
-    const orders = await orderModel.getByUser(req.session.userId);
+    const orders = await orderModel.getByUser(req.auth.userId);
 
     res.json({
         success: true,
@@ -50,7 +50,7 @@ const create = async (req, res) => {
     }
 
     const cleanItems = [...quantitiesByProduct].map(([productId, quantity]) => ({ productId, quantity }));
-    const { order, missingProductIds } = await orderModel.create(req.session.userId, cleanItems);
+    const { order, missingProductIds } = await orderModel.create(req.auth.userId, cleanItems);
 
     if (missingProductIds) {
         return sendError(res, 404, `These products don't exist: ${missingProductIds.join(", ")}`);

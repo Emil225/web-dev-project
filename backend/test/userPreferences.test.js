@@ -26,7 +26,7 @@ const callUpdateMe = async (body) => {
     const response = createResponse();
 
     try {
-        await userController.updateMe({ session: { userId: 7 }, body }, response);
+        await userController.updateMe({ auth: { userId: 7 }, body }, response);
     } finally {
         userModel.update = originalUpdate;
     }

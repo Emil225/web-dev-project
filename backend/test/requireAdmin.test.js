@@ -1,5 +1,8 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+process.env.JWT_SECRET = "test-jwt-secret-for-unit-tests";
+
+const { AUTH_COOKIE_NAME, createAuthToken } = require("../utils/authToken");
 const requireAdmin = require("../middleware/requireAdmin");
 const userModel = require("../models/userModel");
 
@@ -24,7 +27,7 @@ const checkAsUser = async (user) => {
 
     try {
         await requireAdmin(
-            { session: { userId: 1 } },
+            { cookies: { [AUTH_COOKIE_NAME]: createAuthToken(1) } },
             response,
             () => { nextCalled = true; },
         );
@@ -35,7 +38,7 @@ const checkAsUser = async (user) => {
     return { response, nextCalled };
 };
 
-test("rejects requests without a logged-in session", async () => {
+test("rejects requests without a valid JWT cookie", async () => {
     const response = createResponse();
     let nextCalled = false;
 
@@ -45,7 +48,7 @@ test("rejects requests without a logged-in session", async () => {
     assert.equal(nextCalled, false);
 });
 
-test("rejects a session whose account no longer exists", async () => {
+test("rejects a token whose account no longer exists", async () => {
     const { response, nextCalled } = await checkAsUser(null);
 
     assert.equal(response.statusCode, 401);

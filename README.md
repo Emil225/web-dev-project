@@ -23,7 +23,7 @@ npm install
 
 ### 3. Create your `.env` file
 
-Copy `backend/.env.example` to `backend/.env` and set `DB_PASSWORD` to your PostgreSQL password. `.env` is ignored by git, so every teammate has their own.
+Copy `backend/.env.example` to `backend/.env`, set `DB_PASSWORD` to your PostgreSQL password, and replace `JWT_SECRET` with a unique, long random value. `.env` is ignored by git, so every teammate has their own.
 
 ### 4. Create the database
 
@@ -75,7 +75,9 @@ Every response is JSON: `{ "success": true, ... }` or `{ "success": false, "erro
 | PUT | `/api/products/:id` 🔒 Admin | any of the fields above | Changes only the fields you send |
 | DELETE | `/api/products/:id` 🔒 Admin | | Deletes a product |
 
-### Accounts (login is remembered with a session cookie)
+### Accounts (login is remembered with a JWT cookie)
+
+Login uses an `HttpOnly`, `SameSite=Strict` JWT cookie. Tokens expire after one hour by default or after 30 days when `rememberMe` is selected; the server verifies the token and confirms the account still exists on each protected request.
 
 | Method | URL | Body | Notes |
 |---|---|---|---|
@@ -102,15 +104,15 @@ Every response is JSON: `{ "success": true, ... }` or `{ "success": false, "erro
 ### Public and private access
 
 - Public: product search, categories and product details; account registration and login; public athlete profiles (without email).
-- Private to the signed-in account: profile, wishlist and order endpoints. These routes always use the user ID from the server session, not an ID supplied by the browser.
+- Private to the signed-in account: profile, wishlist and order endpoints. These routes always use the user ID from the verified JWT, not an ID supplied by the browser.
 - Admin-only: the `/products/manage` page and product create, update and delete API routes. The server checks the account's database role on every request; hiding the navigation link is only a UI convenience, not the security boundary.
-- Use **Log out** on the profile dashboard to end the session and switch accounts during a demo.
+- Use **Log out** on the profile dashboard to clear the login cookie and switch accounts during a demo.
 
 For the live demo, first request `/api/users/me/wishlist` or `/api/orders` without logging in and show the `401` response. Then log in as the seeded development administrator to manage the catalog. Use an ordinary registered account to show that catalog write requests return `403`.
 
 ### Using the API from the frontend
 
-The pages are served by the same Express server, so `fetch` sends the login cookie automatically:
+The pages are served by the same Express server, so `fetch` sends the JWT cookie automatically:
 
 ```js
 const response = await fetch("/api/users/login", {
@@ -125,8 +127,6 @@ if (!data.success) {
 }
 ```
 
-Note: logins are kept in the server's memory, so everyone is logged out whenever the server restarts.
-
 ## Troubleshooting
 
 | Message in the terminal | Fix |
@@ -134,5 +134,6 @@ Note: logins are kept in the server's memory, so everyone is logged out whenever
 | `Cannot reach PostgreSQL at localhost:5432` | Start the PostgreSQL service (Windows: Services → postgresql → Start) |
 | `PostgreSQL rejected the password` / `DB_PASSWORD is empty` | Fix `DB_PASSWORD` in `backend/.env` |
 | `The database "iron_prep" does not exist yet` / `tables are missing` | Run `npm run db:setup` |
+| `JWT_SECRET must be set in backend/.env` | Set a unique `JWT_SECRET` in `backend/.env` |
 | `Port 3000 is already in use` | The server is already running in another window. Close it or press Ctrl + C there |
 | `Cannot find module '...'` | Run `npm install` in the `backend` folder |
