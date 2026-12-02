@@ -223,18 +223,25 @@ const createProductCard = (product) => {
 const shopSearchForm = document.getElementById("shopSearchForm");
 const shopSearchInput = document.getElementById("shopSearch");
 const shopCategorySelect = document.getElementById("shopCategory");
+const shopMinPriceInput = document.getElementById("shopMinPrice");
+const shopMaxPriceInput = document.getElementById("shopMaxPrice");
+const shopSortSelect = document.getElementById("shopSort");
 const shopSearchClear = document.getElementById("shopSearchClear");
 const shopResultCount = document.getElementById("shopResultCount");
+const shopFilterError = document.getElementById("shopFilterError");
 const SEARCH_DELAY_MS = 300;
 
 let searchTimer = null;
 let latestGridRequest = 0;
 
-// Turns the search box and category into "search=gel&category=Nutrition" (empty when nothing is chosen)
+// Turns the selected controls into API query parameters and a shareable URL.
 const getShopQuery = () => {
     const params = new URLSearchParams();
     const search = shopSearchInput?.value.trim();
     const category = shopCategorySelect?.value;
+    const minPrice = shopMinPriceInput?.value;
+    const maxPrice = shopMaxPriceInput?.value;
+    const sort = shopSortSelect?.value;
 
     if (search) {
         params.set("search", search);
@@ -244,20 +251,67 @@ const getShopQuery = () => {
         params.set("category", category);
     }
 
+    if (minPrice) {
+        params.set("minPrice", minPrice);
+    }
+
+    if (maxPrice) {
+        params.set("maxPrice", maxPrice);
+    }
+
+    if (sort) {
+        params.set("sort", sort);
+    }
+
     return params.toString();
+};
+
+const validateShopPriceRange = () => {
+    const hasInvalidPrice = [shopMinPriceInput, shopMaxPriceInput].some((input) => (
+        input.value !== "" && (!Number.isFinite(Number(input.value)) || Number(input.value) < 0)
+    ));
+    const hasInvalidRange = shopMinPriceInput.value !== ""
+        && shopMaxPriceInput.value !== ""
+        && Number(shopMinPriceInput.value) > Number(shopMaxPriceInput.value);
+    const isInvalid = hasInvalidPrice || hasInvalidRange;
+
+    shopFilterError.textContent = hasInvalidPrice
+        ? "Prices must be 0 or greater."
+        : hasInvalidRange
+            ? "Minimum price must be less than or equal to maximum price."
+            : "";
+    shopFilterError.classList.toggle("d-none", !isInvalid);
+    shopMinPriceInput.setAttribute("aria-invalid", String(isInvalid));
+    shopMaxPriceInput.setAttribute("aria-invalid", String(isInvalid));
+
+    return !isInvalid;
 };
 
 const describeResults = (count) => {
     const search = shopSearchInput.value.trim();
     const category = shopCategorySelect.value;
+    const minPrice = shopMinPriceInput.value;
+    const maxPrice = shopMaxPriceInput.value;
+    const sort = shopSortSelect.value;
     const productWord = count === 1 ? "product" : "products";
 
-    if (!search && !category) {
-        return `Showing all ${count} ${productWord}`;
+    const filters = [
+        search && `"${search}"`,
+        category && `in ${category}`,
+        minPrice && `from €${Number(minPrice).toFixed(2)}`,
+        maxPrice && `up to €${Number(maxPrice).toFixed(2)}`,
+    ].filter(Boolean);
+
+    const summary = filters.length
+        ? `${count} ${productWord} found ${filters.join(" ")}`
+        : `Showing all ${count} ${productWord}`;
+
+    if (sort) {
+        const sortLabel = shopSortSelect.selectedOptions[0].textContent.toLowerCase();
+        return `${summary} · sorted by ${sortLabel}`;
     }
 
-    const filters = [search && `"${search}"`, category && `in ${category}`].filter(Boolean).join(" ");
-    return `${count} ${productWord} found for ${filters}`;
+    return summary;
 };
 
 // READ: shows the products from the database on the shop page (GET /api/products, with the search filters if any)
@@ -288,7 +342,9 @@ const loadProductGrid = async () => {
         grid.replaceChildren(...data.products.map(createProductCard));
 
         if (status) {
-            const emptyMessage = query ? "No products match your search. Try another word or category." : "No products in the shop yet.";
+            const emptyMessage = query
+                ? "No products match these filters. Try changing or clearing them."
+                : "No products in the shop yet.";
             status.textContent = data.products.length === 0 ? emptyMessage : "";
             status.classList.toggle("d-none", data.products.length > 0);
             status.classList.remove("text-danger");
@@ -310,9 +366,15 @@ const loadProductGrid = async () => {
 // Runs the search, shows the clear button when a filter is set,
 // and puts the search in the address bar (e.g. /products?search=gel) so it can be shared or bookmarked
 const runShopSearch = () => {
+    const isPriceRangeValid = validateShopPriceRange();
     const query = getShopQuery();
 
     shopSearchClear.classList.toggle("d-none", query === "");
+
+    if (!isPriceRangeValid) {
+        return;
+    }
+
     history.replaceState(null, "", `/products${query ? `?${query}` : ""}`);
     loadProductGrid();
 };
@@ -337,20 +399,20 @@ const initProductGrid = async () => {
         return;
     }
 
-    await loadShopCategories();
-
-    // Start with the search from the address bar, e.g. /products?search=gel&category=Nutrition
+    // Restore filters from the address bar so a filtered shop view can be shared or bookmarked.
     const params = new URLSearchParams(window.location.search);
     shopSearchInput.value = params.get("search") || "";
+    shopMinPriceInput.value = params.get("minPrice") || "";
+    shopMaxPriceInput.value = params.get("maxPrice") || "";
+    shopSortSelect.value = params.get("sort") || "";
+
+    await loadShopCategories();
     shopCategorySelect.value = params.get("category") || "";
-    shopSearchClear.classList.toggle("d-none", getShopQuery() === "");
 
     // The "Search" link in the menu opens /products#search
     if (window.location.hash === "#search") {
         shopSearchInput.focus();
     }
-
-    loadProductGrid();
 
     shopSearchForm.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -364,14 +426,31 @@ const initProductGrid = async () => {
         searchTimer = setTimeout(runShopSearch, SEARCH_DELAY_MS);
     });
 
-    shopCategorySelect.addEventListener("change", runShopSearch);
+    [shopCategorySelect, shopSortSelect].forEach((select) => {
+        select.addEventListener("change", () => {
+            clearTimeout(searchTimer);
+            runShopSearch();
+        });
+    });
+
+    [shopMinPriceInput, shopMaxPriceInput].forEach((input) => {
+        input.addEventListener("input", () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(runShopSearch, SEARCH_DELAY_MS);
+        });
+    });
 
     shopSearchClear.addEventListener("click", () => {
         shopSearchInput.value = "";
         shopCategorySelect.value = "";
+        shopMinPriceInput.value = "";
+        shopMaxPriceInput.value = "";
+        shopSortSelect.value = "";
         runShopSearch();
         shopSearchInput.focus();
     });
+
+    runShopSearch();
 };
 
 // One listener for the whole page, so it also works for cards created after the page loaded
