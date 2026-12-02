@@ -284,6 +284,21 @@ document.addEventListener("DOMContentLoaded", () => {
                     window.IRONPREP.showToast(error.message, true);
                 }
             });
+            document.getElementById("deleteAccountButton").addEventListener("click", async (event) => {
+                if (!window.confirm("Are you sure you want to permanently delete your account? Your saved gear and order history will also be deleted.")) {
+                    return;
+                }
+
+                const button = event.currentTarget;
+                button.disabled = true;
+                try {
+                    await requestJson("/api/users/me", { method: "DELETE" });
+                    window.location.reload();
+                } catch (error) {
+                    button.disabled = false;
+                    window.IRONPREP.showToast(error.message, true);
+                }
+            });
             updateCountdown();
             await Promise.all([loadWishlist(), loadOrders()]);
         } catch (error) {
