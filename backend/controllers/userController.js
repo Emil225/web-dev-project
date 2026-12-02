@@ -16,6 +16,13 @@ const TARGET_RACE_MAX_LENGTH = 120;
 const REMEMBER_ME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const UNIQUE_VIOLATION = "23505"; // PostgreSQL error code for a duplicate value in a UNIQUE column
 const PASSWORD_RULE = `Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters long`;
+const CHECKLIST_DISTANCES = new Set(["sprint", "olympic", "70.3", "140.6"]);
+const CHECKLIST_ITEMS = new Set([
+    "wetsuit", "goggles", "swim-cap", "trisuit",
+    "bike", "helmet", "spare-tube", "bike-tools",
+    "running-shoes", "race-belt", "cap", "anti-chafe",
+    "energy-gels", "electrolytes", "bottle",
+]);
 
 const normaliseEmail = (email) => email.trim().toLowerCase();
 
@@ -34,6 +41,65 @@ const cleanTargetRace = (targetRace) => {
     }
 
     return { value: targetRace.trim() };
+};
+
+const cleanRaceDate = (raceDate) => {
+    if (raceDate === undefined) {
+        return { value: undefined };
+    }
+
+    if (raceDate === null || raceDate === "") {
+        return { value: null };
+    }
+
+    if (typeof raceDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raceDate)) {
+        return { error: "Target race date must be a valid date in YYYY-MM-DD format" };
+    }
+
+    const parsedDate = new Date(`${raceDate}T00:00:00.000Z`);
+    if (Number(raceDate.slice(0, 4)) < 1 ||
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== raceDate) {
+        return { error: "Target race date must be a valid date in YYYY-MM-DD format" };
+    }
+
+    return { value: raceDate };
+};
+
+const cleanChecklistState = (checklistState) => {
+    if (checklistState === undefined) {
+        return { value: undefined };
+    }
+
+    if (!checklistState || typeof checklistState !== "object" || Array.isArray(checklistState)) {
+        return { error: "Checklist state must be an object" };
+    }
+
+    const cleanedState = {};
+    for (const [key, value] of Object.entries(checklistState)) {
+        if (key === "activeDistance") {
+            if (!CHECKLIST_DISTANCES.has(value)) {
+                return { error: "Checklist distance is invalid" };
+            }
+            cleanedState.activeDistance = value;
+            continue;
+        }
+
+        if (!CHECKLIST_DISTANCES.has(key) || !value || typeof value !== "object" || Array.isArray(value)) {
+            return { error: "Checklist state contains an invalid distance" };
+        }
+
+        const cleanedItems = {};
+        for (const [itemId, isPacked] of Object.entries(value)) {
+            if (!CHECKLIST_ITEMS.has(itemId) || typeof isPacked !== "boolean") {
+                return { error: "Checklist state contains an invalid item" };
+            }
+            cleanedItems[itemId] = isPacked;
+        }
+        cleanedState[key] = cleanedItems;
+    }
+
+    return { value: cleanedState };
 };
 
 // Logs the user in by storing their id in the session.
@@ -157,11 +223,13 @@ const getMe = async (req, res) => {
     });
 };
 
-// PUT /api/users/me  { name?, email?, targetRace?, newPassword?, currentPassword? }
+// PUT /api/users/me  { name?, email?, targetRace?, raceDate?, checklistState?, newPassword?, currentPassword? }
 // Changing the password requires the current password.
 const updateMe = async (req, res) => {
     const { name, email, newPassword, currentPassword } = req.body || {};
     const targetRace = cleanTargetRace(req.body?.targetRace);
+    const raceDate = cleanRaceDate(req.body?.raceDate);
+    const checklistState = cleanChecklistState(req.body?.checklistState);
     const changes = {};
 
     if (name !== undefined) {
@@ -182,8 +250,24 @@ const updateMe = async (req, res) => {
         return sendError(res, 400, targetRace.error);
     }
 
+    if (raceDate.error) {
+        return sendError(res, 400, raceDate.error);
+    }
+
+    if (checklistState.error) {
+        return sendError(res, 400, checklistState.error);
+    }
+
     if (targetRace.value !== undefined) {
         changes.targetRace = targetRace.value;
+    }
+
+    if (raceDate.value !== undefined) {
+        changes.raceDate = raceDate.value;
+    }
+
+    if (checklistState.value !== undefined) {
+        changes.checklistState = checklistState.value;
     }
 
     if (newPassword !== undefined) {
@@ -204,7 +288,7 @@ const updateMe = async (req, res) => {
     }
 
     if (Object.keys(changes).length === 0) {
-        return sendError(res, 400, "Send at least one field to update: name, email, targetRace or newPassword");
+        return sendError(res, 400, "Send at least one profile field, race date, checklist state or new password to update");
     }
 
     try {

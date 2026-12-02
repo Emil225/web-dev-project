@@ -1,6 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
     const authGuard = document.getElementById("authGuard");
     const dashboard = document.getElementById("profileDashboard");
+    const deleteAccountModal = new bootstrap.Modal(document.getElementById("deleteAccountModal"));
+    const raceDateInput = document.getElementById("raceDate");
     let currentUser = null;
 
     const requestJson = async (url, options = {}) => {
@@ -86,9 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const updateCountdown = () => {
         if (!currentUser) return;
-        const key = `ironprep_race_date_${currentUser.id}`;
-        const dateValue = document.getElementById("raceDate").value || localStorage.getItem(key) || "";
-        if (dateValue) localStorage.setItem(key, dateValue);
+        const dateValue = raceDateInput.value;
 
         const banner = document.getElementById("raceCountdown");
         const gearText = document.getElementById("raceGearText");
@@ -111,6 +111,38 @@ document.addEventListener("DOMContentLoaded", () => {
         gearText.textContent = days >= 0
             ? "Recommended: nutrition, race checklist gear and discipline essentials."
             : "Review recovery gear and start planning your next race.";
+    };
+
+    const persistRaceDate = async (raceDate) => {
+        const data = await requestJson("/api/users/me", {
+            method: "PUT",
+            body: JSON.stringify({ raceDate: raceDate || null }),
+        });
+        currentUser = data.user;
+        return data;
+    };
+
+    const saveRaceDate = async (event) => {
+        event.preventDefault();
+        const button = document.getElementById("saveRaceDateButton");
+        const feedback = document.getElementById("raceDateFeedback");
+        button.disabled = true;
+        feedback.textContent = "Saving race date...";
+        feedback.classList.remove("is-error", "is-success");
+
+        try {
+            await persistRaceDate(raceDateInput.value);
+            feedback.textContent = "Race date saved to your account.";
+            feedback.classList.add("is-success");
+            updateCountdown();
+            window.IRONPREP.showToast("Race date saved.");
+        } catch (error) {
+            feedback.textContent = error.message;
+            feedback.classList.add("is-error");
+            window.IRONPREP.showToast(error.message, true);
+        } finally {
+            button.disabled = false;
+        }
     };
 
     const loadWishlist = async () => {
@@ -269,10 +301,17 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("profileName").value = currentUser.name || "";
             document.getElementById("profileEmail").value = currentUser.email || "";
             document.getElementById("profileRace").value = currentUser.target_race || currentUser.targetRace || "";
-            const raceDate = localStorage.getItem(`ironprep_race_date_${currentUser.id}`);
-            if (raceDate) document.getElementById("raceDate").value = raceDate;
+            const legacyRaceDateKey = `ironprep_race_date_${currentUser.id}`;
+            const legacyRaceDate = localStorage.getItem(legacyRaceDateKey);
+            if (currentUser.raceDate) {
+                raceDateInput.value = currentUser.raceDate;
+                localStorage.removeItem(legacyRaceDateKey);
+            } else if (legacyRaceDate) {
+                raceDateInput.value = legacyRaceDate;
+            }
             document.getElementById("profileForm").addEventListener("submit", saveProfile);
-            document.getElementById("raceDate").addEventListener("change", updateCountdown);
+            document.getElementById("raceDateForm").addEventListener("submit", saveRaceDate);
+            raceDateInput.addEventListener("input", updateCountdown);
             document.getElementById("logoutButton").addEventListener("click", async (event) => {
                 const button = event.currentTarget;
                 button.disabled = true;
@@ -284,11 +323,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     window.IRONPREP.showToast(error.message, true);
                 }
             });
-            document.getElementById("deleteAccountButton").addEventListener("click", async (event) => {
-                if (!window.confirm("Are you sure you want to permanently delete your account? Your saved gear and order history will also be deleted.")) {
-                    return;
-                }
-
+            document.getElementById("deleteAccountButton").addEventListener("click", () => {
+                deleteAccountModal.show();
+            });
+            document.getElementById("confirmDeleteAccountButton").addEventListener("click", async (event) => {
                 const button = event.currentTarget;
                 button.disabled = true;
                 try {
@@ -299,6 +337,16 @@ document.addEventListener("DOMContentLoaded", () => {
                     window.IRONPREP.showToast(error.message, true);
                 }
             });
+            if (!currentUser.raceDate && legacyRaceDate) {
+                try {
+                    await persistRaceDate(legacyRaceDate);
+                    localStorage.removeItem(legacyRaceDateKey);
+                    document.getElementById("raceDateFeedback").textContent = "Your previous race date was saved to your account.";
+                    document.getElementById("raceDateFeedback").classList.add("is-success");
+                } catch (error) {
+                    window.IRONPREP.showToast(`Could not migrate your saved race date: ${error.message}`, true);
+                }
+            }
             updateCountdown();
             await Promise.all([loadWishlist(), loadOrders()]);
         } catch (error) {

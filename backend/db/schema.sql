@@ -24,6 +24,8 @@ CREATE TABLE users (
     email         VARCHAR(255) NOT NULL UNIQUE,
     password_hash TEXT         NOT NULL,
     target_race   VARCHAR(120),
+    race_date     DATE,
+    checklist_state JSONB      NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(checklist_state) = 'object'),
     is_admin      BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );

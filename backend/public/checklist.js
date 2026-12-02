@@ -1,11 +1,16 @@
 document.addEventListener("DOMContentLoaded", () => {
     const storagePrefix = "ironprep_checklist";
+    const distances = ["sprint", "olympic", "70.3", "140.6"];
     const grid = document.getElementById("checklistGrid");
     const progressBar = document.getElementById("checklistProgress");
     const progressLabel = document.getElementById("progressLabel");
     const catalogStatus = document.getElementById("catalogStatus");
-    let activeDistance = "sprint";
+    const savedDistance = localStorage.getItem(`${storagePrefix}_active_distance`);
+    let activeDistance = distances.includes(savedDistance) ? savedDistance : "sprint";
     let catalog = [];
+    let isAuthenticated = false;
+    let checklistState = {};
+    let saveQueue = Promise.resolve();
 
     const baseItems = {
         Swim: [
@@ -40,18 +45,109 @@ document.addEventListener("DOMContentLoaded", () => {
         "140.6": { "energy-gels": "12-16 gels", electrolytes: "3 L", bottle: "3-4 bottles" },
     };
 
-    const stateKey = () => `${storagePrefix}_${activeDistance}`;
+    const stateKey = (distance = activeDistance) => `${storagePrefix}_${distance}`;
 
-    const getState = () => {
+    const getLocalState = (distance = activeDistance) => {
         try {
-            const state = JSON.parse(localStorage.getItem(stateKey()) || "{}");
-            return state && typeof state === "object" ? state : {};
+            const state = JSON.parse(localStorage.getItem(stateKey(distance)) || "{}");
+            return state && typeof state === "object" && !Array.isArray(state) ? state : {};
         } catch {
             return {};
         }
     };
 
-    const saveState = (state) => localStorage.setItem(stateKey(), JSON.stringify(state));
+    const getState = () => isAuthenticated
+        ? { ...(checklistState[activeDistance] || {}) }
+        : getLocalState();
+
+    const updateUserChecklist = async (state) => {
+        const response = await fetch("/api/users/me", {
+            method: "PUT",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ checklistState: state }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || `Request failed with status ${response.status}`);
+        }
+        return data.user.checklistState;
+    };
+
+    const queueChecklistSave = () => {
+        const snapshot = Object.fromEntries(
+            Object.entries(checklistState).map(([key, value]) => [
+                key,
+                value && typeof value === "object" ? { ...value } : value,
+            ]),
+        );
+        saveQueue = saveQueue
+            .then(() => updateUserChecklist(snapshot))
+            .catch((error) => window.IRONPREP.showToast(`Could not save your checklist: ${error.message}`, true));
+    };
+
+    const saveState = (state) => {
+        if (!isAuthenticated) {
+            localStorage.setItem(stateKey(), JSON.stringify(state));
+            return;
+        }
+
+        checklistState[activeDistance] = { ...state };
+        queueChecklistSave();
+    };
+
+    const loadChecklistState = async () => {
+        try {
+            const response = await fetch("/api/users/me", { credentials: "same-origin" });
+            const data = await response.json();
+
+            if (response.status === 401) {
+                return;
+            }
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || `Request failed with status ${response.status}`);
+            }
+
+            isAuthenticated = true;
+            checklistState = data.user.checklistState || {};
+            if (distances.includes(checklistState.activeDistance)) {
+                activeDistance = checklistState.activeDistance;
+            }
+
+            if (Object.keys(checklistState).length === 0) {
+                const legacyState = {};
+                const localActiveDistance = localStorage.getItem(`${storagePrefix}_active_distance`);
+                if (distances.includes(localActiveDistance)) {
+                    legacyState.activeDistance = localActiveDistance;
+                }
+                distances.forEach((distance) => {
+                    if (localStorage.getItem(stateKey(distance)) !== null) {
+                        legacyState[distance] = getLocalState(distance);
+                    }
+                });
+
+                if (Object.keys(legacyState).length > 0) {
+                    checklistState = legacyState;
+                    checklistState = await updateUserChecklist(legacyState);
+                    distances.forEach((distance) => localStorage.removeItem(stateKey(distance)));
+                    localStorage.removeItem(`${storagePrefix}_active_distance`);
+                    if (distances.includes(checklistState.activeDistance)) {
+                        activeDistance = checklistState.activeDistance;
+                    }
+                }
+            }
+        } catch (error) {
+            window.IRONPREP.showToast(`Could not load your saved checklist: ${error.message}`, true);
+        }
+    };
+
+    const syncDistanceTabs = () => {
+        document.querySelectorAll("[data-distance]").forEach((tab) => {
+            const active = tab.dataset.distance === activeDistance;
+            tab.classList.toggle("active", active);
+            tab.setAttribute("aria-selected", String(active));
+        });
+    };
 
     const findMatch = (item, category) => {
         const terms = `${item.label} ${item.keywords || ""}`.toLowerCase();
@@ -163,6 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const loadCatalog = async () => {
+        syncDistanceTabs();
         try {
             const response = await fetch("/api/products", { credentials: "same-origin" });
             const data = await response.json();
@@ -185,19 +282,25 @@ document.addEventListener("DOMContentLoaded", () => {
         const button = event.target.closest("[data-distance]");
         if (!button) return;
         activeDistance = button.dataset.distance;
-        document.querySelectorAll("[data-distance]").forEach((tab) => {
-            const active = tab === button;
-            tab.classList.toggle("active", active);
-            tab.setAttribute("aria-selected", String(active));
-        });
+        if (isAuthenticated) {
+            checklistState.activeDistance = activeDistance;
+            queueChecklistSave();
+        } else {
+            localStorage.setItem(`${storagePrefix}_active_distance`, activeDistance);
+        }
+        syncDistanceTabs();
         renderChecklist();
     });
 
     document.getElementById("resetChecklist").addEventListener("click", () => {
-        localStorage.removeItem(stateKey());
+        if (isAuthenticated) {
+            saveState({});
+        } else {
+            localStorage.removeItem(stateKey());
+        }
         renderChecklist();
         window.IRONPREP.showToast("Checklist reset.");
     });
 
-    loadCatalog();
+    loadChecklistState().then(loadCatalog);
 });

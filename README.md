@@ -51,12 +51,14 @@ Open http://localhost:3000. The terminal tells you whether the database connecte
 | Table | What it stores |
 |---|---|
 | `products` | Shop products: name, category, description, price, image |
-| `users` | Athlete accounts: name, email, bcrypt password hash, target race, admin flag |
+| `users` | Athlete accounts: name, email, bcrypt password hash, target race/date, checklist preferences, admin flag |
 | `wishlist_items` | "My Gear": which products each athlete saved |
 | `orders` | Saved orders: who ordered and the total |
 | `order_items` | The products in each order, with the name and price at the time of the order |
 
 Deleting a user also deletes their wishlist and orders. See `backend/db/schema.sql` for the full definitions. `npm run db:migrate` applies pending, tracked migrations without resetting existing data; `npm run db:setup` is destructive and rebuilds all tables.
+
+Signed-in athletes' target race dates, selected race distances, and checklist progress are saved to their account in PostgreSQL. Guest checklist progress remains in the browser until an account is used.
 
 ## REST API
 
