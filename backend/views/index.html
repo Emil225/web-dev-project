@@ -31,9 +31,9 @@
 					<a class="btn btn-link nav-link p-0 fs-5" href="/products#search" aria-label="Search products">
 						<i class="bi bi-search" aria-hidden="true"></i>
 					</a>
-					<a class="nav-link" href="/profile" aria-label="Profile"><i class="bi bi-person fs-5"></i></a>
+					<a class="nav-link" href="/profile" aria-label="Profile"><i class="bi bi-person fs-5" aria-hidden="true"></i></a>
 					<a class="nav-link position-relative" href="#cartOffcanvas" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas" aria-controls="cartOffcanvas" aria-label="Shopping cart">
-						<i class="bi bi-bag fs-5"></i>
+						<i class="bi bi-bag fs-5" aria-hidden="true"></i>
 						<span id="cart-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-light">0</span>
 					</a>
 					<div id="cart-status" class="cart-status" aria-live="polite"></div>
@@ -123,20 +123,21 @@
 
 		<!-- Campaign CTA -->
 		<section class="banner py-5" id="training">
-			<div class="container py-4"><div class="row align-items-center g-4"><div class="col-lg-8"><p class="eyebrow text-dark mb-3">Your next step</p><h2 class="display-5 fw-bold mb-0">Ready for the finish?<br>Get the final edge.</h2></div><div class="col-lg-4 text-lg-end"><a class="btn btn-dark btn-lg px-4 py-3" href="#contact">Start a consultation <i class="bi bi-arrow-right ms-2"></i></a></div></div></div>
+			<div class="container py-4"><div class="row align-items-center g-4"><div class="col-lg-8"><p class="eyebrow text-dark mb-3">Your next step</p><h2 class="display-5 fw-bold mb-0">Ready for the finish?<br>Get the final edge.</h2></div><div class="col-lg-4 text-lg-end"><a class="btn btn-dark btn-lg px-4 py-3" href="/checklist">Open your race checklist <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a></div></div></div>
 		</section>
 
-		<!-- Contact -->
-		<section class="section-space" id="contact">
+		<!-- Race preparation CTA -->
+		<section class="section-space" id="race-prep">
 			<div class="container">
 				<div class="row justify-content-center">
 					<div class="col-lg-7 text-center">
-						<p class="eyebrow mb-3">We are here for you</p>
-						<h2 class="section-heading">Questions? We are listening.</h2>
-						<p class="muted mb-4">The contact form is not available yet. You can browse the catalogue or visit your athlete account.</p>
+						<p class="eyebrow mb-3">Prepare with confidence</p>
+						<h2 class="section-heading">Ready for race day?</h2>
+						<p class="muted mb-4">Build your race-day plan with the checklist, then find the gear you need in the catalogue.</p>
 						<div class="d-flex flex-wrap justify-content-center gap-3">
+							<a class="btn btn-accent px-4 py-3" href="/checklist">Open race checklist</a>
 							<a class="btn btn-accent px-4 py-3" href="/products">Browse products</a>
-							<a class="btn btn-outline-light px-4 py-3" href="/profile">Sign in or register</a>
+							<a class="btn btn-outline-light px-4 py-3" href="/profile">Visit your profile</a>
 						</div>
 					</div>
 				</div>
@@ -146,7 +147,23 @@
 
 	<!-- Footer -->
 	<footer class="py-5">
-		<div class="container"><div class="row g-4 align-items-center"><div class="col-md-4"><a class="navbar-brand" href="#top">IRON<span>-PREP</span></a><p class="small mt-3 mb-0">Built for the distance.</p></div><div class="col-md-4 text-md-center"><a class="small me-3" href="#products">Products</a><a class="small me-3" href="#contact">Contact</a><a class="small" href="#top">Legal notice</a></div><div class="col-md-4 text-md-end"><a class="social-link me-3" href="#top" aria-label="Instagram"><i class="bi bi-instagram"></i></a><a class="social-link me-3" href="#top" aria-label="Strava"><i class="bi bi-bicycle"></i></a><a class="social-link" href="#top" aria-label="YouTube"><i class="bi bi-youtube"></i></a></div></div><hr class="border-secondary my-4"><div class="d-flex flex-column flex-md-row justify-content-between gap-2 small"><span>© 2024 IRON-PREP. All rights reserved.</span><span><a href="#top">Privacy</a> · <a href="#top">Terms</a></span></div></div>
+		<div class="container">
+			<div class="row g-4 align-items-center">
+				<div class="col-md-4">
+					<a class="navbar-brand" href="#top">IRON<span>-PREP</span></a>
+					<p class="small mt-3 mb-0">Built for the distance.</p>
+				</div>
+				<nav class="col-md-8" aria-label="Footer">
+					<ul class="list-unstyled d-flex flex-wrap justify-content-md-end gap-3 mb-0">
+						<li><a class="small" href="/products">Products</a></li>
+						<li><a class="small" href="/checklist">Race checklist</a></li>
+						<li><a class="small" href="/profile">Profile</a></li>
+					</ul>
+				</nav>
+			</div>
+			<hr class="border-secondary my-4">
+			<p class="small mb-0">© 2026 IRON-PREP. All rights reserved.</p>
+		</div>
 	</footer>
 
 	<!-- Shopping cart offcanvas -->
