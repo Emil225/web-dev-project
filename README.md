@@ -2,6 +2,7 @@
 
 A triathlon gear shop built with **Node.js + Express**, a **PostgreSQL** database and a Bootstrap frontend.
 
+- GitHub repository: [Emil225/web-dev-project](https://github.com/Emil225/web-dev-project)
 - `backend/views/` – HTML pages (`index.html`, `products.html`, `manage.html`)
 - `backend/public/` – CSS and browser JavaScript
 - `backend/server.js` – the Express server

@@ -2,8 +2,6 @@ const CART_LIMIT = 99;
 
 const cartCounter = document.getElementById("cart-count");
 const cartStatus = document.getElementById("cart-status");
-// The shop search form has its own handler below, so it is left out here
-const forms = document.querySelectorAll("form:not(#shopSearchForm)");
 
 const priceFormatter = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 
@@ -117,44 +115,6 @@ const handleAddToCart = (button) => {
     if (cartStatus) {
         cartStatus.textContent = `${productTitle} added to cart.`;
     }
-};
-
-const setFormFeedback = (form, message, type) => {
-    const feedback = form.querySelector(".form-feedback");
-
-    if (!feedback) {
-        return;
-    }
-
-    feedback.textContent = message;
-    feedback.classList.remove("is-error", "is-success");
-    feedback.classList.add(type === "error" ? "is-error" : "is-success");
-};
-
-const handleFormSubmit = (event) => {
-    event.preventDefault();
-
-    const form = event.currentTarget;
-
-    if (!form.checkValidity()) {
-        form.reportValidity();
-        setFormFeedback(form, "Please complete the required fields before submitting.", "error");
-        return;
-    }
-
-    const formId = form.id;
-
-    if (formId === "contactForm") {
-        setFormFeedback(form, "Thanks! Your message has been sent.", "success");
-    } else if (formId === "loginForm") {
-        setFormFeedback(form, "Sign-in form is ready to connect to your auth flow.", "success");
-    } else if (formId === "searchForm") {
-        setFormFeedback(form, "Search is ready to be connected to a product filter.", "success");
-    } else {
-        setFormFeedback(form, "Form submitted successfully.", "success");
-    }
-
-    form.reset();
 };
 
 // Builds one product card. textContent is used so product text from the database can never run as HTML.
@@ -462,9 +422,7 @@ document.addEventListener("click", (event) => {
     }
 });
 
-forms.forEach((form) => {
-    form.addEventListener("submit", handleFormSubmit);
+window.addEventListener("DOMContentLoaded", () => {
+    fetchIronmanWeather();
+    initProductGrid();
 });
-
-window.addEventListener("DOMContentLoaded", fetchIronmanWeather);
-window.addEventListener("DOMContentLoaded", initProductGrid);
